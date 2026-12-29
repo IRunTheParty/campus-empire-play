@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Campus Empire</title><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{height:100%;margin:0;background:#10252b;color:#f7f4ec;font:16px/1.4 system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
+#load{position:fixed;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:#10252b;padding:24px}#load b{font-size:28px}#load div{width:min(320px,80vw);height:8px;background:#2c4a52;border-radius:4px;margin:auto;overflow:hidden}#load i{display:block;height:100%;width:0;background:#e8a33d}
+#touch{position:fixed;inset:0;pointer-events:none}#touch>*{pointer-events:auto;touch-action:none;position:fixed}[hidden]{display:none!important}
+#stick{left:20px;bottom:24px;width:120px;height:120px;border-radius:50%;background:rgba(16,37,43,.42);border:2px solid rgba(247,244,236,.5)}#stick i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:#f7f4ec}
+#keys{right:14px;bottom:20px;display:grid;grid-template-columns:repeat(3,56px);gap:8px}#keys button{height:56px;border-radius:50%;border:0;background:rgba(16,37,43,.75);color:#f7f4ec;font:600 13px system-ui;padding:0;touch-action:none}
+#hide{right:14px;top:8px;border:0;border-radius:6px;background:rgba(16,37,43,.75);color:#f7f4ec;min-height:40px;padding:4px 12px;font:600 13px system-ui}
+</style></head><body><canvas id="unity-canvas" tabindex="0"></canvas>
+<div id="touch" hidden><div id="stick"><i></i></div><div id="keys"><button data-k="KeyP">Phone</button><button data-k="Tab">Map</button><button data-k="Escape">Menu</button><button data-k="ShiftLeft">Run</button><button data-k="KeyE">Use</button><button data-k="Space">Jump</button></div><button id="hide">Hide buttons</button></div>
+<div id="load" role="status"><b>Campus Empire</b><span id="words">Loading</span><div><i id="bar"></i></div></div>
+<script>
+const $ = i => document.getElementById(i);
+const say = (t, p) => { $('words').textContent = t; if (p != null) $('bar').style.width = p * 100 + '%'; };
+// The big files come in packed parts. The game asks for them by their names and gets one stream.
+const real = fetch.bind(self); let got = 0, all = 1, parts = {};
+const joined = name => { const list = parts[name].files; let n = 0, reader = null;
+  return new Response(new ReadableStream({ async pull(c) { for (;;) {
+    if (!reader) { if (n >= list.length) return c.close(); let r; for (let k = 0; ; k++) { try { r = await real(list[n]); if (r.ok) break; throw new Error(r.status); } catch (e) { if (k > 3) { say('The download stopped. Reload the page to try again.'); return c.error(e); } await new Promise(f => setTimeout(f, 800 * (k + 1))); } }
+      n++; let b = new Uint8Array(await r.arrayBuffer()); got += b.length; say(`Loading ${Math.round(got / 1e6)} of ${Math.round(all / 1e6)} MB`, got / all * .9);
+      const s = new Blob([b]).stream(); reader = (b[0] === 31 && b[1] === 139 ? s.pipeThrough(new DecompressionStream('gzip')) : s).getReader(); }
+    const { done, value } = await reader.read(); if (done) { reader = null; continue; } return c.enqueue(value); } } }), { headers: { 'Content-Length': parts[name].size, 'Content-Type': name.endsWith('wasm') ? 'application/wasm' : 'application/octet-stream' } }); };
+self.fetch = (u, o) => { const n = String(u.url || u).split('/').pop().split('?')[0]; return parts[n] ? Promise.resolve(joined(n)) : real(u, o); };
+addEventListener('error', e => { if ($('load').hidden) return; say('The game could not start here: ' + (e.message || 'unknown error')); });
+real('game/parts.json').then(r => r.json()).then(p => {
+  parts = p; all = Object.values(p).reduce((n, x) => n + x.packed, 0);
+  const s = document.createElement('script'); s.src = 'game/web.loader.js'; document.body.append(s);
+  s.onload = () => createUnityInstance($('unity-canvas'), { dataUrl: 'game/web.data', frameworkUrl: 'game/web.framework.js', codeUrl: 'game/web.wasm', companyName: 'Campus Empire', productName: 'Campus Empire', productVersion: 'preview', matchWebGLToCanvasSize: true, autoSyncPersistentDataPath: true, devicePixelRatio: Math.min(devicePixelRatio, 1.5), showBanner: (m, t) => { console.log(t, m); if (t === 'error') { $('load').hidden = false; say(m); } } },
+    q => { if (q >= .9) say('Starting the game', .9 + (q - .9)); }).then(g => { window.game = g; g.Module.onQuit = () => { parent === self ? location.reload() : parent.postMessage('quit', '*'); }; $('load').hidden = true; $('unity-canvas').focus(); }).catch(e => say('The game could not start here: ' + e));
+}).catch(e => say('The game could not be loaded: ' + e.message));
+// Where the page may not hold the mouse, the game goes on without: moving the mouse over the picture turns the view.
+{ const c = $('unity-canvas'), ask = c.requestPointerLock; c.requestPointerLock = function (o) { try { const r = ask.call(c, o); return r && r.catch ? r.catch(() => { }) : r; } catch { } }; }
+addEventListener('unhandledrejection', e => { if (/pointer lock/i.test(e.reason)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+// A finger drawn over the picture turns the view.
+{ const c = $('unity-canvas'); let id = null, x = 0, y = 0;
+  c.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && id === null) { id = e.pointerId; x = e.clientX; y = e.clientY; } });
+  c.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const dx = (e.clientX - x) * 1.6, dy = (e.clientY - y) * 1.6; x = e.clientX; y = e.clientY; c.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y, screenX: x, screenY: y, movementX: dx, movementY: dy, bubbles: true })); });
+  for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, e => { if (e.pointerId === id) id = null; }); }
+// Touch: a stick and buttons that press the keys of the game.
+const key = (code, on) => { const names = { Space: ' ', Tab: 'Tab', Escape: 'Escape', ShiftLeft: 'Shift' }, n = { KeyW: 87, KeyA: 65, KeyS: 83, KeyD: 68, KeyE: 69, KeyP: 80, Space: 32, Tab: 9, Escape: 27, ShiftLeft: 16 }[code];
+  const e = new KeyboardEvent(on ? 'keydown' : 'keyup', { code, key: names[code] || code[3].toLowerCase(), keyCode: n, which: n, bubbles: true, cancelable: true }); $('unity-canvas').dispatchEvent(e); };
+const down = {}; const hold = (code, on) => { if (!!down[code] !== on) { down[code] = on; key(code, on); } };
+if (matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 1 && !matchMedia('(hover:hover)').matches) $('touch').hidden = false;
+{ const s = $('stick'), knob = s.firstElementChild; const set = (x, y) => { hold('KeyD', x > .35); hold('KeyA', x < -.35); hold('KeyW', y < -.35); hold('KeyS', y > .35); knob.style.transform = `translate(${x * 40}px,${y * 40}px)`; };
+  const move = e => { const r = s.getBoundingClientRect(), h = r.width / 2; let x = (e.clientX - r.left - h) / h, y = (e.clientY - r.top - h) / h; const l = Math.max(1, Math.hypot(x, y)); set(x / l, y / l); };
+  s.onpointerdown = e => { s.setPointerCapture(e.pointerId); s.onpointermove = move; move(e); }; s.onpointerup = s.onpointercancel = () => { s.onpointermove = null; set(0, 0); }; }
+for (const b of document.querySelectorAll('#keys button')) { b.onpointerdown = e => { b.setPointerCapture(e.pointerId); hold(b.dataset.k, true); }; b.onpointerup = b.onpointercancel = () => hold(b.dataset.k, false); }
+$('hide').onclick = () => { const h = $('stick').hidden = !$('stick').hidden; $('keys').hidden = h; $('hide').textContent = h ? 'Show buttons' : 'Hide buttons'; };
+addEventListener('contextmenu', e => e.preventDefault());
+</script></body></html>

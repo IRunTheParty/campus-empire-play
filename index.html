@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Campus Empire, play the preview</title>
+<meta name="description" content="Campus Empire, a college coaching career game in 3D. An early preview of Coach Mode to play in the browser.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f7f4ec;--teal:#0f5c5a;--deep:#0b3436;--gold:#f0b323}
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0}
+body{background:var(--deep);color:var(--ink);font:17px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+header{min-height:54vh;display:flex;align-items:flex-end;background:linear-gradient(transparent 45%,rgba(11,52,54,.94)),url(campus.jpg) 50% 40%/cover}
+header div,#rest{width:100%;max-width:1160px;margin:auto;padding:0 20px}header div{margin-bottom:0;padding-bottom:20px}
+h1{font:700 60px/1 "Barlow Condensed",sans-serif;margin:0 0 6px;text-shadow:0 2px 12px rgba(0,0,0,.5)}h2{font:700 30px/1.05 "Barlow Condensed",sans-serif;margin:0 0 8px}
+p{margin:0 0 14px;max-width:62ch}header p{margin:0;font-size:19px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.two section{padding:28px max(20px,calc((100vw - 1120px)/4));display:flex;flex-direction:column;align-items:flex-start}.two p{flex:1}
+.play{background:var(--gold);color:#1d1503}.world{background:var(--teal)}
+button{font:600 18px Barlow,system-ui,sans-serif;min-height:52px;border:0;border-radius:8px;cursor:pointer;background:var(--ink);color:#123;padding:10px 22px}.play button{background:#1d1503;color:var(--ink)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#rest{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px 48px;padding-top:32px;padding-bottom:48px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}dt{font-weight:600;color:var(--gold)}dd{margin:0}ul{padding-left:20px;margin:0}li{margin:0 0 8px}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:var(--deep)}#back{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:2;min-height:30px;padding:2px 16px;font-size:13px;border-radius:8px 8px 0 0;opacity:.8}[hidden]{display:none!important}
+a{color:inherit}</style></head><body>
+<main id="home"><header><div><h1>Campus Empire</h1><p>Coach at 60 fictional southern colleges. An early preview, made for testing.</p></div></header>
+<div class="two">
+<section class="play"><h2>Play the game</h2><p>The real game, Coach Mode. Create a coach, take a job, walk the campus, recruit, call plays and look after a life outside work. The first start downloads about 230 MB. Made for a computer with a current Chrome, Edge or Firefox.</p><button data-go="play">Play in the browser</button></section>
+<section class="world"><h2>Before you start</h2><p>This is an early preview, so expect faults. All schools, teams and people are made up. Your career is kept only in this browser, and a new preview can end it. Only want to look around? <a href="https://claude.ai/artifact/7bK3nCDziALwSeMpnEzsSg">Walk the campuses in the light world viewer</a>.</p></section></div>
+<div id="rest"><section><h2>Controls in the game</h2><dl><dt>W A S D</dt><dd>Walk. Shift runs, Space jumps.</dd><dt>Mouse</dt><dd>Look around</dd><dt>E</dt><dd>Use, enter, talk</dd><dt>P</dt><dd>Phone: team, calendar, money, family</dd><dt>V, Tab</dt><dd>First person, view from above</dd><dt>Esc</dt><dd>Menu</dd><dt>Touch</dt><dd>A stick and buttons lie over the picture. Drag to look.</dd></dl></section>
+<section><h2>For testers</h2><ul><li>Start with Save 1, make a coach, then take a job. The phone (P) leads to everything else.</li><li>Say where you were when something went wrong: the school, the building, the page of the phone.</li><li>Pictures are smaller here than in the Windows game, and the recorded voices are missing.</li></ul></section></div></main>
+<button id="back" hidden>Back to start</button>
+<script>
+{ const home = document.getElementById('home'), back = document.getElementById('back'); let frame = null;
+  const show = to => { if (frame) { frame.remove(); frame = null; } home.hidden = !!to; back.hidden = !to; if (to) { frame = document.createElement('iframe'); frame.src = to + '.html'; frame.title = 'Campus Empire'; frame.allow = 'fullscreen; autoplay; pointer-lock; gamepad'; document.body.append(frame); frame.focus(); } };
+  for (const b of document.querySelectorAll('[data-go]')) b.onclick = () => { location.hash = b.dataset.go; };
+  addEventListener('message', e => { if (frame && e.source === frame.contentWindow && e.data === 'quit') location.hash = ''; });
+  back.onclick = () => { location.hash = ''; };
+  const go = () => show({ '#play': 'play' }[location.hash]); addEventListener('hashchange', go); go(); }
+</script></body></html>
